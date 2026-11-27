@@ -185,6 +185,10 @@ body.opened.has-exit #exitBtn{display:flex}
 #byeScreen.show{display:flex}
 #byeScreen .script{font-size:46px;color:var(--wine)}
 #byeScreen p{font-size:15.5px;line-height:1.7;margin-top:10px;max-width:320px}
+#byeRsvp{display:none;position:absolute;left:0;right:0;bottom:calc(28px + env(safe-area-inset-bottom));padding:0 26px;text-align:center}
+#byeRsvp.on{display:block}
+#byeRsvp .bn{font-size:14.5px;color:var(--wine);margin-bottom:12px;line-height:1.6}
+#byeRsvp .pill{display:inline-block;padding:12px 26px}
 .wall{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);width:min(100%,430px);height:25vh;z-index:44;pointer-events:none;overflow:hidden;display:none;
   -webkit-mask:linear-gradient(transparent,#000 22%,#000 100%);mask:linear-gradient(transparent,#000 22%,#000 100%)}
 body.opened .wall.on{display:block}
@@ -448,7 +452,8 @@ body.make .page,body.make #musicBtn{display:none!important}
 </div>
 
 <button id="exitBtn" aria-label="Thoát thiệp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>Thoát</button>
-<div id="byeScreen"><div class="script">Cảm ơn quý khách!</div><p>Cảm ơn quý khách đã dành thời gian xem thiệp. Quý khách bấm dấu <b>✕</b> hoặc <b>‹</b> ở góc trên màn hình để đóng trang.</p></div>
+<div id="byeScreen"><div class="script">Cảm ơn quý khách!</div><p>Cảm ơn quý khách đã dành thời gian xem thiệp. Quý khách bấm dấu <b>✕</b> hoặc <b>‹</b> ở góc trên màn hình để đóng trang.</p>
+  <div id="byeRsvp"><div class="bn">Bạn vẫn chưa <b>xác nhận tham gia</b> bữa tiệc.</div><button class="pill" id="byeGo">Xác nhận tham dự ngay</button></div></div>
 <button id="musicBtn" aria-label="Bật/tắt nhạc"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.6A4 4 0 1 0 14 17V7h4V3h-6z"/></svg></button>
 
 <div id="maker">
@@ -537,12 +542,13 @@ const leaveGuard=(function(){
     if(e.target.id==="leaveRsvp"){lm().classList.remove("show");document.getElementById("rsvpModal").classList.add("show");}
     if(e.target.id==="leaveGo"&&mode==="end"){lm().classList.remove("show");return;}
     if(e.target.id==="leaveGo"){lm().classList.remove("show");leave();}
+    if(e.target.id==="byeGo"){leaving=false;document.getElementById("byeScreen").classList.remove("show");document.getElementById("rsvpModal").classList.add("show");}
     if(e.target.closest&&e.target.closest("#exitBtn")){if(active())show("exit");else leave();}
   });
   function leave(){leaving=true;
     try{stopMusic();}catch(x){}
     history.go(armed?-2:-1);
-    setTimeout(()=>{try{window.close();}catch(x){}setTimeout(()=>{document.querySelectorAll(".modal.show").forEach(m=>m.classList.remove("show"));document.getElementById("byeScreen").classList.add("show");},300);},700);}
+    setTimeout(()=>{try{window.close();}catch(x){}setTimeout(()=>{document.querySelectorAll(".modal.show").forEach(m=>m.classList.remove("show"));document.getElementById("byeRsvp").classList.toggle("on",SHOW_RSVP&&!sent);document.getElementById("byeScreen").classList.add("show");},300);},700);}
   const ty=document.querySelector(".thanks");
   if(ty&&"IntersectionObserver" in window)new IntersectionObserver(es=>{es.forEach(en=>{if(en.isIntersecting&&active()&&!endShown&&!document.querySelector(".modal.show")){endShown=true;setTimeout(()=>{if(active()&&!document.querySelector(".modal.show"))show("end");},1200);}});},{threshold:.5}).observe(ty);
   return{arm(){if(!SHOW_RSVP||sent||armed)return;armed=true;history.pushState({kh:1},"",location.href);},
