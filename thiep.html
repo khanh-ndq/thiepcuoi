@@ -178,6 +178,13 @@ body.opened .wbar{display:flex}
   background:rgba(120,120,120,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff}
 .wbar svg{width:22px;height:22px}
 #musicBtn{bottom:74px!important}
+#exitBtn{position:fixed;top:calc(10px + env(safe-area-inset-top));right:12px;z-index:60;display:none;align-items:center;gap:5px;padding:7px 13px 7px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.55);background:rgba(110,18,30,.88);color:#fff;font:600 13px system-ui,sans-serif;letter-spacing:.02em;box-shadow:0 6px 16px rgba(0,0,0,.25);cursor:pointer;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+#exitBtn svg{width:14px;height:14px}
+body.opened.has-exit #exitBtn{display:flex}
+#byeScreen{position:fixed;inset:0;z-index:90;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;background:#f6f1ea;color:var(--ink)}
+#byeScreen.show{display:flex}
+#byeScreen .script{font-size:46px;color:var(--wine)}
+#byeScreen p{font-size:15.5px;line-height:1.7;margin-top:10px;max-width:320px}
 .wall{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);width:min(100%,430px);height:25vh;z-index:44;pointer-events:none;overflow:hidden;display:none;
   -webkit-mask:linear-gradient(transparent,#000 22%,#000 100%);mask:linear-gradient(transparent,#000 22%,#000 100%)}
 body.opened .wall.on{display:block}
@@ -440,6 +447,8 @@ body.make .page,body.make #musicBtn{display:none!important}
   </div>
 </div>
 
+<button id="exitBtn" aria-label="Thoát thiệp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>Thoát</button>
+<div id="byeScreen"><div class="script">Cảm ơn quý khách!</div><p>Cảm ơn quý khách đã dành thời gian xem thiệp. Quý khách bấm dấu <b>✕</b> hoặc <b>‹</b> ở góc trên màn hình để đóng trang.</p></div>
 <button id="musicBtn" aria-label="Bật/tắt nhạc"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.6A4 4 0 1 0 14 17V7h4V3h-6z"/></svg></button>
 
 <div id="maker">
@@ -469,6 +478,8 @@ const MUSIC_FILE = "nhac.mp3";
 const EVENT_DATE = new Date("2026-12-19T18:00:00+07:00");
 const WISH_API = "https://script.google.com/macros/s/AKfycbx_zdwXtM_Qb1nbXc29yVWvyBxfTvqxGhPbDVbpo0dKxeyYhPNl6QH9YCp1YKgZnImCKA/exec";
 const SHOW_RSVP = false;
+const SHOW_EXIT = true;
+if(SHOW_EXIT)document.body.classList.add("has-exit");
 if(!SHOW_RSVP)document.body.classList.add("no-rsvp");
 
 function encName(s){return "t-"+Array.from(new TextEncoder().encode(s.trim())).map(b=>b.toString(16).padStart(2,"0")).join("");}
@@ -525,10 +536,13 @@ const leaveGuard=(function(){
   document.addEventListener("click",e=>{
     if(e.target.id==="leaveRsvp"){lm().classList.remove("show");document.getElementById("rsvpModal").classList.add("show");}
     if(e.target.id==="leaveGo"&&mode==="end"){lm().classList.remove("show");return;}
-    if(e.target.id==="leaveGo"){leaving=true;lm().classList.remove("show");
-      const n=history.length;history.go(-2);
-      setTimeout(()=>{try{window.close();}catch(x){}setTimeout(()=>{lm().classList.add("show");document.getElementById("leaveNote").style.display="block";document.getElementById("leaveRsvp").style.display="none";document.getElementById("leaveGo").style.display="none";},300);},600);}
+    if(e.target.id==="leaveGo"){lm().classList.remove("show");leave();}
+    if(e.target.closest&&e.target.closest("#exitBtn")){if(active())show("exit");else leave();}
   });
+  function leave(){leaving=true;
+    try{stopMusic();}catch(x){}
+    history.go(armed?-2:-1);
+    setTimeout(()=>{try{window.close();}catch(x){}setTimeout(()=>{document.querySelectorAll(".modal.show").forEach(m=>m.classList.remove("show"));document.getElementById("byeScreen").classList.add("show");},300);},700);}
   const ty=document.querySelector(".thanks");
   if(ty&&"IntersectionObserver" in window)new IntersectionObserver(es=>{es.forEach(en=>{if(en.isIntersecting&&active()&&!endShown&&!document.querySelector(".modal.show")){endShown=true;setTimeout(()=>{if(active()&&!document.querySelector(".modal.show"))show("end");},1200);}});},{threshold:.5}).observe(ty);
   return{arm(){if(!SHOW_RSVP||sent||armed)return;armed=true;history.pushState({kh:1},"",location.href);},
