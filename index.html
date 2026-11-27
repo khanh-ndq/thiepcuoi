@@ -507,12 +507,13 @@ const autoScroll=(function(){
 /* Nhắc xác nhận trước khi thoát (chỉ bản có xác nhận, khi khách chưa gửi) */
 const leaveGuard=(function(){
   const KEY="kh_rsvp_sent";let sent=false;try{sent=localStorage.getItem(KEY)==="1";}catch(e){}
-  let armed=false,leaving=false,shownByMouse=false;
+  let armed=false,leaving=false,shownByMouse=false,mode="exit",lastPop=0,endShown=false;
   const lm=()=>document.getElementById("leaveModal");
   const active=()=>SHOW_RSVP&&armed&&!sent&&!leaving;
-  function show(){document.querySelectorAll(".modal.show").forEach(m=>m.classList.remove("show"));document.getElementById("leaveNote").style.display="none";lm().classList.add("show");}
+  function show(m){mode=m||"exit";document.querySelectorAll(".modal.show").forEach(x=>x.classList.remove("show"));document.getElementById("leaveNote").style.display="none";document.getElementById("leaveGo").textContent=mode==="end"?"Để sau":"Vẫn thoát";lm().classList.add("show");}
   function onPop(){
     if(!active())return;
+    const now=Date.now();if(now-lastPop<1500){history.pushState({kh:1},"",location.href);return;}lastPop=now;
     const open=document.querySelector(".modal.show");
     if(open&&open.id!=="leaveModal"){open.classList.remove("show");history.pushState({kh:1},"",location.href);return;}
     if(open&&open.id==="leaveModal"){lm().classList.remove("show");history.pushState({kh:1},"",location.href);return;}
@@ -523,10 +524,13 @@ const leaveGuard=(function(){
   document.addEventListener("mouseout",e=>{if(active()&&!shownByMouse&&!e.relatedTarget&&e.clientY<=0&&!document.querySelector(".modal.show")){shownByMouse=true;show();}});
   document.addEventListener("click",e=>{
     if(e.target.id==="leaveRsvp"){lm().classList.remove("show");document.getElementById("rsvpModal").classList.add("show");}
+    if(e.target.id==="leaveGo"&&mode==="end"){lm().classList.remove("show");return;}
     if(e.target.id==="leaveGo"){leaving=true;lm().classList.remove("show");
       const n=history.length;history.go(-2);
       setTimeout(()=>{try{window.close();}catch(x){}setTimeout(()=>{lm().classList.add("show");document.getElementById("leaveNote").style.display="block";document.getElementById("leaveRsvp").style.display="none";document.getElementById("leaveGo").style.display="none";},300);},600);}
   });
+  const ty=document.querySelector(".thanks");
+  if(ty&&"IntersectionObserver" in window)new IntersectionObserver(es=>{es.forEach(en=>{if(en.isIntersecting&&active()&&!endShown&&!document.querySelector(".modal.show")){endShown=true;setTimeout(()=>{if(active()&&!document.querySelector(".modal.show"))show("end");},1200);}});},{threshold:.5}).observe(ty);
   return{arm(){if(!SHOW_RSVP||sent||armed)return;armed=true;history.pushState({kh:1},"",location.href);},
          done(){sent=true;try{localStorage.setItem(KEY,"1");}catch(e){}}};
 })();
