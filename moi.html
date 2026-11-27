@@ -551,14 +551,15 @@ const leaveGuard=(function(){
     setTimeout(()=>{try{window.close();}catch(x){}setTimeout(()=>{document.querySelectorAll(".modal.show").forEach(m=>m.classList.remove("show"));document.getElementById("byeRsvp").classList.toggle("on",SHOW_RSVP&&!sent);document.getElementById("byeScreen").classList.add("show");},300);},700);}
   const ty=document.querySelector(".thanks");
   if(ty&&"IntersectionObserver" in window)new IntersectionObserver(es=>{es.forEach(en=>{if(en.isIntersecting&&active()&&!endShown&&!document.querySelector(".modal.show")){endShown=true;setTimeout(()=>{if(active()&&!document.querySelector(".modal.show"))show("end");},1200);}});},{threshold:.5}).observe(ty);
+  document.addEventListener("pointerdown",()=>{if(active()&&!(history.state&&history.state.kh))history.pushState({kh:1},"",location.href);},{passive:true});
   return{arm(){if(!SHOW_RSVP||sent||armed)return;armed=true;history.pushState({kh:1},"",location.href);},
          done(){sent=true;try{localStorage.setItem(KEY,"1");}catch(e){}}};
 })();
 /* Mở thiệp */
 const cover=document.getElementById("cover");
 if(!document.body.classList.contains("make"))document.body.classList.add("locked");
-document.getElementById("openBtn").addEventListener("click",()=>{startMusic();cover.classList.add("opening");
-  setTimeout(()=>{document.body.classList.remove("locked");document.body.classList.add("opened");autoScroll.start();leaveGuard.arm();document.querySelectorAll(".reveal").forEach(el=>{if(el.getBoundingClientRect().top<innerHeight)el.classList.add("in");});},1900);});
+document.getElementById("openBtn").addEventListener("click",()=>{leaveGuard.arm();startMusic();cover.classList.add("opening");
+  setTimeout(()=>{document.body.classList.remove("locked");document.body.classList.add("opened");autoScroll.start();document.querySelectorAll(".reveal").forEach(el=>{if(el.getBoundingClientRect().top<innerHeight)el.classList.add("in");});},1900);});
 
 /* Nhạc */
 let song=null,useSong=!!MUSIC_FILE,musicOn=false,actx=null,master=null,nextT=0,step=0,timerId=null;
