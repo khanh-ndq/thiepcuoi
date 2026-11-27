@@ -139,6 +139,7 @@ body.no-rsvp .rsvp-only{display:none!important}
 /* Modals */
 .modal{position:fixed;inset:0;z-index:70;background:rgba(30,8,12,.6);display:none;align-items:flex-end;justify-content:center}
 .modal.show{display:flex}
+#leaveModal .mbox{text-align:center}#leaveModal p{font-size:15.5px;line-height:1.65;color:var(--ink);margin:10px 4px 18px}#leaveModal .pill{display:block;width:100%;margin:8px 0}
 .mbox{position:relative;background:#fbf9f6;width:100%;max-width:430px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:26px 20px 28px;color:var(--ink);animation:up .35s ease}
 @keyframes up{from{transform:translateY(40px);opacity:0}}
 .mclose{position:absolute;right:10px;top:8px;background:none;border:none;font-size:30px;color:var(--wine);cursor:pointer}
@@ -367,6 +368,16 @@ body.make .page,body.make #musicBtn{display:none!important}
 </main>
 </div>
 
+<div class="modal rsvp-only" id="leaveModal" role="dialog" aria-modal="true" aria-label="Nhắc xác nhận tham dự">
+  <div class="mbox">
+    <div class="mtitle script">Khoan đã!</div>
+    <p>Bạn chưa <b>xác nhận việc tham gia bữa tiệc</b>. Bạn có thể vui lòng xác nhận để chúng mình có sự tiếp đón chu đáo được không?</p>
+    <button class="pill" id="leaveRsvp">Xác nhận tham dự</button>
+    <button class="pill ghost" id="leaveGo">Vẫn thoát</button>
+    <div id="leaveNote" style="display:none;font-size:13.5px;color:var(--muted);margin-top:10px">Quý khách có thể đóng trang này. Cảm ơn quý khách đã xem thiệp!</div>
+  </div>
+</div>
+
 <div class="modal rsvp-only" id="rsvpModal" role="dialog" aria-modal="true" aria-label="Xác nhận tham dự">
   <div class="mbox">
     <button class="mclose" data-close aria-label="Đóng">×</button>
@@ -492,11 +503,38 @@ const autoScroll=(function(){
   }
   return {start(){if(started)return;started=true;lastUser=performance.now()-IDLE+2500;last=performance.now();pos=scrollY;requestAnimationFrame(tick);}};
 })();
+
+/* Nhắc xác nhận trước khi thoát (chỉ bản có xác nhận, khi khách chưa gửi) */
+const leaveGuard=(function(){
+  const KEY="kh_rsvp_sent";let sent=false;try{sent=localStorage.getItem(KEY)==="1";}catch(e){}
+  let armed=false,leaving=false,shownByMouse=false;
+  const lm=()=>document.getElementById("leaveModal");
+  const active=()=>SHOW_RSVP&&armed&&!sent&&!leaving;
+  function show(){document.querySelectorAll(".modal.show").forEach(m=>m.classList.remove("show"));document.getElementById("leaveNote").style.display="none";lm().classList.add("show");}
+  function onPop(){
+    if(!active())return;
+    const open=document.querySelector(".modal.show");
+    if(open&&open.id!=="leaveModal"){open.classList.remove("show");history.pushState({kh:1},"",location.href);return;}
+    if(open&&open.id==="leaveModal"){lm().classList.remove("show");history.pushState({kh:1},"",location.href);return;}
+    history.pushState({kh:1},"",location.href);show();
+  }
+  addEventListener("popstate",onPop);
+  addEventListener("beforeunload",e=>{if(active()){e.preventDefault();e.returnValue="";}});
+  document.addEventListener("mouseout",e=>{if(active()&&!shownByMouse&&!e.relatedTarget&&e.clientY<=0&&!document.querySelector(".modal.show")){shownByMouse=true;show();}});
+  document.addEventListener("click",e=>{
+    if(e.target.id==="leaveRsvp"){lm().classList.remove("show");document.getElementById("rsvpModal").classList.add("show");}
+    if(e.target.id==="leaveGo"){leaving=true;lm().classList.remove("show");
+      const n=history.length;history.go(-2);
+      setTimeout(()=>{try{window.close();}catch(x){}setTimeout(()=>{lm().classList.add("show");document.getElementById("leaveNote").style.display="block";document.getElementById("leaveRsvp").style.display="none";document.getElementById("leaveGo").style.display="none";},300);},600);}
+  });
+  return{arm(){if(!SHOW_RSVP||sent||armed)return;armed=true;history.pushState({kh:1},"",location.href);},
+         done(){sent=true;try{localStorage.setItem(KEY,"1");}catch(e){}}};
+})();
 /* Mở thiệp */
 const cover=document.getElementById("cover");
 if(!document.body.classList.contains("make"))document.body.classList.add("locked");
 document.getElementById("openBtn").addEventListener("click",()=>{startMusic();cover.classList.add("opening");
-  setTimeout(()=>{document.body.classList.remove("locked");document.body.classList.add("opened");autoScroll.start();document.querySelectorAll(".reveal").forEach(el=>{if(el.getBoundingClientRect().top<innerHeight)el.classList.add("in");});},1900);});
+  setTimeout(()=>{document.body.classList.remove("locked");document.body.classList.add("opened");autoScroll.start();leaveGuard.arm();document.querySelectorAll(".reveal").forEach(el=>{if(el.getBoundingClientRect().top<innerHeight)el.classList.add("in");});},1900);});
 
 /* Nhạc */
 let song=null,useSong=!!MUSIC_FILE,musicOn=false,actx=null,master=null,nextT=0,step=0,timerId=null;
@@ -548,7 +586,7 @@ document.querySelectorAll("[data-copy]").forEach(b=>b.addEventListener("click",(
     try{const fd=new FormData(f);
       const body={type:"rsvp",n:fd.get("ho-ten"),k:fd.get("khach-cua"),t:fd.getAll("tham-du").join(", "),c:fd.get("so-nguoi"),m:fd.get("loi-nhan")};
       const r=await fetch(WISH_API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});
-      const j=await r.json();if(!j.ok)throw 0;f.hidden=true;ok.hidden=false;}
+      const j=await r.json();if(!j.ok)throw 0;f.hidden=true;ok.hidden=false;leaveGuard.done();}
     catch(x){err.textContent="Chưa gửi được, quý khách vui lòng thử lại sau hoặc nhắn trực tiếp cho cô dâu chú rể.";err.hidden=false;}
     btn.disabled=false;btn.textContent="Gửi xác nhận";});})();
 
